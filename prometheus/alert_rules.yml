@@ -1,0 +1,44 @@
+
+groups:
+  - name: ec2-server-alerts
+    rules:
+
+      # Alert when Node Exporter is unreachable
+      - alert: InstanceDown
+        expr: up{job="node_exporter"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "EC2 instance is down"
+          description: "Node Exporter on {{ $labels.instance }} is unreachable."
+
+      # Alert when CPU utilization exceeds 80%
+      - alert: HighCPUUsage
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{job="node_exporter",mode="idle"}[1m])) * 100) > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU utilization"
+          description: "CPU utilization on {{ $labels.instance }} is above 80%."
+
+      # Alert when memory utilization exceeds 85%
+      - alert: HighMemoryUsage
+        expr: 100 * (1 - (node_memory_MemAvailable_bytes{job="node_exporter"} / node_memory_MemTotal_bytes{job="node_exporter"})) > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory utilization"
+          description: "Memory utilization on {{ $labels.instance }} is above 85%."
+
+      # Alert when root filesystem utilization exceeds 90%
+      - alert: HighDiskUsage
+        expr: 100 * (1 - (node_filesystem_avail_bytes{job="node_exporter",mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{job="node_exporter",mountpoint="/",fstype!~"tmpfs|overlay"})) > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High disk utilization"
+          description: "Root filesystem utilization on {{ $labels.instance }} is above 90%."
