@@ -1,1 +1,19 @@
 
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: sns-alerts
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: sns-alerts
+    sns_configs:
+      - topic_arn: "arn:aws:sns:ap-south-1:AWS_ACCOUNT_ID:YOUR_SNS_TOPIC_NAME"
+        sigv4:
+          region: ap-south-1
+        subject: '{{ .CommonLabels.alertname }} - {{ .CommonLabels.severity }}'
+        send_resolved: true
+
