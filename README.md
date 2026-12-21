@@ -1,1 +1,290 @@
-# prometheus-grafana-monitoring
+# Prometheus and Grafana – Server Monitoring 
+
+## 1. Project Overview
+
+This POC demonstrates server monitoring using Prometheus and Grafana on AWS EC2.
+
+Prometheus is used to collect and store server metrics, while Grafana provides dashboards for visualizing CPU, memory, disk utilization, and other system parameters.
+
+Alertmanager is configured to manage monitoring alerts, with Amazon SNS used for email notifications.
+
+## 2. Objectives
+
+- Monitor server CPU utilization.
+- Monitor memory utilization.
+- Monitor disk utilization.
+- Monitor server availability and uptime.
+- Identify processes consuming system resources.
+- Visualize monitoring metrics through Grafana dashboards.
+- Configure alerts and email notifications.
+- Maintain monitoring logs for troubleshooting.
+
+## 3. Architecture
+
+**Components Used:**
+
+| Component | Purpose |
+|---|---|
+| AWS EC2 | Hosts the monitoring stack |
+| Prometheus | Collects and stores metrics |
+| Node Exporter | Exposes Linux server metrics |
+| Grafana | Visualizes metrics through dashboards |
+| Alertmanager | Manages and routes alerts |
+| Amazon SNS | Sends email notifications |
+
+**Monitoring Flow:**
+
+Node Exporter → Prometheus → Grafana
+
+Prometheus → Alertmanager → Amazon SNS → Email Notification
+
+## 4. Environment Details
+
+| Parameter | Configuration |
+|---|---|
+| Cloud Provider | AWS |
+| Deployment | EC2 |
+| Operating System | Amazon Linux |
+| Prometheus Version | 3.17.0 |
+| Alertmanager Version | 0.35.1 |
+| Grafana | Installed using DNF |
+| Node Exporter | Installed as a systemd service |
+| Monitoring Target | 1 Linux server |
+| Notification Service | Amazon SNS |
+
+## 5. Security Group Configuration
+
+The following inbound rules were configured on the monitoring EC2 instance:
+
+| Port | Service | Access |
+|---|---|---|
+| 22 | SSH | Restricted to administrator IP |
+| 3000 | Grafana | Restricted to administrator IP |
+| 9090 | Prometheus | Restricted to administrator IP |
+| 9093 | Alertmanager | Restricted to administrator IP |
+
+Node Exporter uses port 9100. Allow access from the Prometheus server's private IP only.
+
+## 6. Implementation Steps
+
+### Step 1: Launch EC2 Instance
+
+- Launch an EC2 instance using Amazon Linux.
+- Configure the required instance type.
+- Create and attach the monitoring security group.
+- Connect to the instance using SSH.
+
+### Step 2: Install Node Exporter
+
+Download and configure Node Exporter on the server to be monitored.
+
+Start and enable the service:
+
+```bash
+sudo systemctl enable node_exporter
+sudo systemctl start node_exporter
+```
+
+Verify the service:
+
+```bash
+sudo systemctl status node_exporter
+```
+
+Verify metrics:
+
+```bash
+curl http://localhost:9100/metrics
+```
+
+### Step 3: Install Prometheus
+
+Download and extract the Prometheus Linux AMD64 package.
+
+Configure the Prometheus installation directory and required permissions.
+
+Create the Prometheus configuration file:
+
+```bash
+sudo mkdir -p /etc/prometheus
+sudo mkdir -p /var/lib/prometheus
+```
+
+Configure the Prometheus scrape target in:
+
+```bash
+/etc/prometheus/prometheus.yml
+```
+
+Example configuration:
+
+```yaml
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'node_exporter'
+    static_configs:
+      - targets: ['MONITORED_SERVER_PRIVATE_IP:9100']
+```
+
+Replace the monitored server IP with the actual private IP address.
+
+Configure Prometheus as a systemd service and start it.
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable prometheus
+sudo systemctl start prometheus
+```
+
+Verify:
+
+```bash
+sudo systemctl status prometheus
+```
+
+### Step 4: Install Grafana
+
+Configure the official Grafana repository and install Grafana.
+
+```bash
+sudo dnf install -y grafana
+```
+
+Enable and start the service:
+
+```bash
+sudo systemctl enable grafana-server
+sudo systemctl start grafana-server
+```
+
+Verify:
+
+```bash
+sudo systemctl status grafana-server
+```
+
+Access Grafana:
+
+```text
+http://MONITORING_SERVER_PUBLIC_IP:3000
+```
+
+Log in using the configured Grafana credentials.
+
+### Step 5: Configure Prometheus as Grafana Data Source
+
+1. Log in to Grafana.
+2. Navigate to Connections → Data Sources.
+3. Select Add data source.
+4. Select Prometheus.
+5. Enter the Prometheus server URL:
+
+```text
+http://localhost:9090
+```
+
+6. Click Save & Test.
+7. Verify that the data source connection is successful.
+
+### Step 6: Configure Grafana Dashboard
+
+Create or import a Grafana dashboard using Prometheus as the data source.
+
+The dashboard should include:
+
+- CPU Utilization
+- Memory Utilization
+- Disk Utilization
+- Network Traffic
+- System Uptime
+- Server Availability
+- Resource Utilization Trends
+- Top Resource-Consuming Processes (where process-level metrics are available)
+
+### Step 7: Configure Alertmanager
+
+Install Alertmanager and configure it to receive alerts generated by Prometheus.
+
+Configure the Alertmanager configuration file:
+
+```text
+/etc/alertmanager/alertmanager.yml
+```
+
+Configure the Prometheus alerting section to connect to Alertmanager.
+
+Start and enable the Alertmanager service:
+
+```bash
+sudo systemctl enable alertmanager
+sudo systemctl start alertmanager
+```
+
+Verify:
+
+```bash
+sudo systemctl status alertmanager
+```
+
+### Step 8: Configure Email Notifications Using SNS
+
+1. Create an SNS topic in AWS.
+2. Create an email subscription.
+3. Confirm the subscription through the verification email.
+4. Create an IAM policy allowing the required SNS publish action.
+5. Configure the alert notification integration to publish notifications to the SNS topic.
+6. Test the email notification.
+
+## 7. Service Management Commands
+
+| Service | Start / Stop / Restart |
+|---|---|
+| Prometheus | `sudo systemctl restart prometheus` |
+| Grafana | `sudo systemctl restart grafana-server` |
+| Node Exporter | `sudo systemctl restart node_exporter` |
+| Alertmanager | `sudo systemctl restart alertmanager` |
+
+Check service status:
+
+```bash
+sudo systemctl status prometheus
+sudo systemctl status grafana-server
+sudo systemctl status node_exporter
+sudo systemctl status alertmanager
+```
+
+## 8. Access URLs
+
+| Component | URL |
+|---|---|
+| Grafana | `http://MONITORING_SERVER_IP:3000` |
+| Prometheus | `http://MONITORING_SERVER_IP:9090` |
+| Alertmanager | `http://MONITORING_SERVER_IP:9093` |
+| Node Exporter | `http://MONITORED_SERVER_IP:9100/metrics` |
+
+## 9. Validation and Testing
+
+The following checks should be performed to validate the POC:
+
+- Verify that Node Exporter is running.
+- Verify that Prometheus is successfully scraping server metrics.
+- Check the Prometheus Targets page and confirm the target status is UP.
+- Verify that Grafana is connected to Prometheus.
+- Confirm that CPU, memory, and disk metrics are displayed.
+- Verify that configured alert rules are working.
+- Test Alertmanager notification delivery.
+- Confirm that SNS email notifications are received.
+
+## 10. Conclusion
+
+The POC establishes a centralized server monitoring solution using Prometheus and Grafana on AWS EC2.
+
+It enables real-time monitoring of server resources, visualization of performance metrics, and email notifications for configured alerts.
+
+The solution can be extended to monitor additional servers by registering their Node Exporter endpoints with Prometheus.
